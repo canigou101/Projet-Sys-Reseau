@@ -1,11 +1,7 @@
 #ifndef S_PRODUIT_H
 #define S_PRODUIT_H
 
-typedef struct S_LigneRecette
-{
-    int idIngredient;  
-    int quantite;      
-} T_LigneRecette;
+#include "S_LigneRecette.h"
 
 typedef struct S_Produit
 {
@@ -17,8 +13,7 @@ typedef struct S_Produit
 } T_Produit;
 
 /* crée un produit  */
-T_Produit* creerProduit(int id, char* nom, int tempsDePrep,
-                        T_LigneRecette* recette, int nbIngredients);
+T_Produit* creerProduit(int id, char* nom, int tempsDePrep,T_LigneRecette* recette, int nbIngredients);
 
 /* affiche un produit et sa recette */
 void afficherProduit(T_Produit* p);

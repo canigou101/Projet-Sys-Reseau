@@ -54,8 +54,8 @@ void afficherProduit(T_Produit* p)
     printf("produit %d : %s (preparation %d s)\n", p->id, p->nom, p->tempsDePrep);
     for (int i = 0; i < p->nbIngredients; i++)
     {
-        printf("  ingredient %d x %d\n",
-               p->recette[i].idIngredient, p->recette[i].quantite);
+        printf("  ingredient %s x %d\n",
+               (p->recette[i]).Ingredient.nom, p->recette[i].quantite);
     }
 }
 
