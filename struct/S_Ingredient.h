@@ -3,9 +3,17 @@
 
 typedef struct S_Ingredient
 {
-    int id; 
-    char* nom ;
-    
-}T_Ingredient;
+    int id;
+    char* nom;
+} T_Ingredient;
+
+/* crée un ingrédient (copie le nom), renvoie NULL en cas d'erreur */
+T_Ingredient* creerIngredient(int id, char* nom);
+
+/* affiche un ingrédient */
+void afficherIngredient(T_Ingredient* i);
+
+/* libère un ingrédient */
+void detruireIngredient(T_Ingredient* i);
 
 #endif
