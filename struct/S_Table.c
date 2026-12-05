@@ -2,19 +2,27 @@
 
 int idIncrT=0;
 
-T_Table* creerTable(){
+T_Table* creerTable(int capacite){
     T_Table* res = malloc(sizeof(T_Table));
 
     if (res== NULL){
         fprintf(stderr, "erreur dans la création de la table %d", idIncrT);
         exit(EXIT_FAILURE);
     }
+
+    res->tabClient = malloc(capacite * sizeof(T_Client*));
+    if (res->tabClient == NULL){
+        fprintf(stderr, "erreur dans la création des places de la table %d", idIncrT);
+        exit(EXIT_FAILURE);
+    }
     
     idIncrT++;
     res->id=idIncrT;
+    res->capacite=capacite;
+    res->etat = TABLE_LIBRE;
     
 
-    for (int i = 0; i < TailleTable; i++)
+    for (int i = 0; i < capacite; i++)
     {
         res->tabClient[i]= NULL;
     }
@@ -31,8 +39,8 @@ int placeRestantes(T_Table* c){
         return -1;
     }
     
-    int res= TailleTable;
-    for (int i=0 ; i<TailleTable; i++){
+    int res= c->capacite;
+    for (int i=0 ; i<c->capacite; i++){
         if (c->tabClient[i]!= NULL ){
             res--;
         }
@@ -54,11 +62,15 @@ int ajouterClient(T_Table *maTable, T_Client *monClient){
         return 1;
     }
     int i =0;
-    while (i < TailleTable && (maTable->tabClient[i]!=NULL) )
+    while (i < maTable->capacite && (maTable->tabClient[i]!=NULL) )
     {
         i++;
     }
     maTable->tabClient[i]=monClient;
+    if (maTable->etat == TABLE_LIBRE)
+    {
+        maTable->etat = TABLE_OCCUPEE;
+    }
     return 0;
 }
 
@@ -73,11 +85,15 @@ void sortirClient(T_Table* maTable, T_Client* monClient){
         fprintf(stderr,"mauvais arguments client dans la fonction sortirClient");
         return;
     }
-    for(int i =0 ; i<TailleTable; i++){
+    for(int i =0 ; i<maTable->capacite; i++){
         if ((maTable->tabClient[i])->id == monClient->id)
         {
             detruireClient(monClient);
             maTable->tabClient[i]=NULL;
+            if (placeRestantes(maTable) == maTable->capacite)
+            {
+                maTable->etat = TABLE_LIBRE;
+            }
         }
     }
 }
@@ -87,8 +103,31 @@ void detruireTable(T_Table *t){
     {
         return;
     }
-    for (int i =0 ; i<TailleTable ; i++){
+    for (int i =0 ; i<t->capacite ; i++){
         sortirClient(t,t->tabClient[i]);
     }
+    free(t->tabClient);
     free(t);
+}
+
+void changerEtat(T_Table* t, T_EtatTable nouvelEtat){
+    if (t==NULL)
+    {
+        fprintf(stderr,"mauvais parametre table dans changerEtat");
+        return;
+    }
+    t->etat = nouvelEtat;
+}
+
+const char* nomEtat(T_EtatTable e){
+    switch (e)
+    {
+        case TABLE_LIBRE:             return "LIBRE";
+        case TABLE_OCCUPEE:           return "OCCUPEE";
+        case TABLE_ATTENTE_SERVEUR:   return "ATTENTE_SERVEUR";
+        case TABLE_PRISE_COMMANDE:    return "PRISE_COMMANDE";
+        case TABLE_COMMANDE_EN_COURS: return "COMMANDE_EN_COURS";
+        case TABLE_LIVRAISON:         return "LIVRAISON";
+    }
+    return "INCONNU";
 }
