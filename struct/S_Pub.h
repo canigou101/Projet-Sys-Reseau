@@ -68,8 +68,7 @@ typedef struct S_Pub
     pthread_mutex_t mutexConnexions;
 
     T_Barman* barman;               
-    T_Produit** catalogue;
-    int nbProduits;
+    
 
     FILE* log;
     pthread_mutex_t mutexLog;
