@@ -1,6 +1,4 @@
-#include <stdlib.h>
-#include <string.h>
-#include <stdio.h>
+
 #include "S_Ingredient.h"
 
 T_Ingredient* creerIngredient(int id, char* nom)

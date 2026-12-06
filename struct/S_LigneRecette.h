@@ -10,8 +10,8 @@ typedef struct S_LigneRecette
 } T_LigneRecette;
 
 T_LigneRecette* CreerLigne(T_Ingredient* ingredient ,int quantite );
-void afficherLigne(T_LigneRecette l);
-void supprimerLigne(T_LigneRecette l);
+void afficherLigne(T_LigneRecette* l);
+void supprimerLigne(T_LigneRecette* l);
 
 
 
