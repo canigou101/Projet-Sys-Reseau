@@ -1,6 +1,7 @@
-#include <stdio.h>
-#include <stdlib.h>
+#ifndef S_SERVEUR_H
+#define S_SERVEUR_H
 
+#include <pthread.h>
 #include "S_Client.h"
 #include "S_Table.h"
 
@@ -12,15 +13,18 @@ enum etatServeur {
 };
 
 typedef struct S_Serveur {
+    int id;
     pthread_t thread;
     enum etatServeur etat;
 } T_Serveur;
 
-void recevoir_appel(T_Client client);
-void deplacement(T_Table table);
-void clients_prets(T_Table table);
-void enregistrer_commandes(T_Table table);
-void quitter_table(T_Table table);
+void recevoir_appel(T_Client* client);
+void deplacement(T_Table* table);
+void clients_prets(T_Table* table);
+void enregistrer_commandes(T_Table* table);
+void quitter_table(T_Table* table);
 void transmettre_commandes();
 void recuperer_commandes();
 void livrer_commandes();
+
+#endif
