@@ -18,6 +18,7 @@ typedef struct S_Serveur {
     enum etatServeur etat;
 } T_Serveur;
 
+T_Serveur* creer_serveur(pthread thread);
 void recevoir_appel(T_Client* client);
 void deplacement(T_Table* table);
 void clients_prets(T_Table* table);
