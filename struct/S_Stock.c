@@ -18,7 +18,8 @@ T_Stock* creerStock(T_LigneRecette* stock){
      
     
 }
-void AjouterAuStock(T_Stock *courant, T_LigneRecette *ajouter){
+T_Stock* AjouterAuStock(T_Stock *courant, T_LigneRecette *ajouter){
+    
     if (ajouter==NULL)
     {
         fprintf(stderr,"TligneRecette vide dans ajouter au stock");
@@ -29,19 +30,17 @@ void AjouterAuStock(T_Stock *courant, T_LigneRecette *ajouter){
     {
         return creerStock(ajouter);
     }
+    T_Stock* tete= courant;
     while (courant->maillonSuivant!=NULL)
     {
         courant=courant->maillonSuivant;
     }
     courant->maillonSuivant=creerStock(ajouter);
+    return tete;
 }
+
 void afficherStock(T_Stock* s){
-    if (s==NULL)
-    {
-        fprintf(stderr,"pas de stock à afficher");
-        return;
-    }
-    while (s->maillonSuivant!=NULL)
+    while (s!=NULL)
     {
         afficherLigne(s->ligne);
         s=s->maillonSuivant;
@@ -53,8 +52,7 @@ T_Stock* libererStock(T_Stock* s){
     
     if(s==NULL)
     {
-        fprintf(stderr,"rien à libérer dans libererStock");
-        exit(EXIT_FAILURE);
+        return NULL;
     }
     
     if (s->maillonSuivant==NULL)

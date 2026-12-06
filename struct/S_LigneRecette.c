@@ -26,7 +26,7 @@ void afficherLigne(T_LigneRecette* l){
         fprintf(stderr," afficher ligne, mauvais arguemnt");
         return;
     }
-    afficherIngredient(l);
+    afficherIngredient(l->Ingredient);
     printf("en quantitée : %d", l->quantite);
 }
 
@@ -38,5 +38,4 @@ void supprimerLigne(T_LigneRecette* l){
     }
     detruireIngredient(l->Ingredient);
     free(l) ;
-    
 }
