@@ -1,11 +1,6 @@
 #ifndef S_SERVEUR_H
 #define S_SERVEUR_H
 
-#include <stdio.h>
-#include <stdlib.h>
-#ifndef S_SERVEUR_H
-#define S_SERVEUR_H
-
 #include <pthread.h>
 #include "S_Client.h"
 #include "S_Table.h"
