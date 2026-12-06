@@ -33,10 +33,21 @@ void demarrerBarman(T_Barman *b){
 
 }
 
+void detruireBarman(T_Barman *b){
+    free(b->catalogue);
+    free(b);
+}
+
+int recruterServeurs(T_Barman *b, int nbServeurs){
+    b->nbServeurs = nbServeurs;
+    return 0;
+}
+
 int main(){
     T_Produit* produit = creerProduit(0,"test", 2,CreerLigne(creerIngredient(0,"test"),1),3);
     T_Produit** produits = &produit;
     T_Barman* barman = creerBarman(creerStock(CreerLigne(creerIngredient(0,"test"),1)),produits, 5);
     printf("%d",barman->nbProduitsCatalogue);
+    detruireBarman(barman);
     return 0;
 }
