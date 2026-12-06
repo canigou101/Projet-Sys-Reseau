@@ -1,6 +1,10 @@
 #ifndef S_INGREDIENT_H
 #define S_INGREDIENT_H
 
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+
 typedef struct S_Ingredient
 {
     int id;

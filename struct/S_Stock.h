@@ -5,12 +5,16 @@
 
 typedef struct S_Stock
 {
-    T_LigneRecette** tab;
-
+    T_LigneRecette* ligne;
+    struct S_Stock *maillonSuivant;
+    
+    
+    
 }T_Stock;
 
 
-T_Stock* creerStock(T_LigneRecette** stock);
-
-void libererStock(T_Stock* t);
+T_Stock* creerStock(T_LigneRecette* stock);
+T_Stock* AjouterAuStock(T_Stock *courant, T_LigneRecette *ajouter);
+void afficherStock(T_Stock* s);
+T_Stock* libererStock(T_Stock* s);
 #endif 
