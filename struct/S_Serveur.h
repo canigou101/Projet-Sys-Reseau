@@ -19,6 +19,8 @@ typedef struct S_Serveur {
 } T_Serveur;
 
 T_Serveur* creer_serveur(pthread thread);
+void detruire_serveur(T_Serveur* serveur);
+
 void recevoir_appel(T_Client* client);
 void deplacement(T_Table* table);
 void clients_prets(T_Table* table);
@@ -27,5 +29,6 @@ void quitter_table(T_Table* table);
 void transmettre_commandes();
 void recuperer_commandes();
 void livrer_commandes();
+
 
 #endif

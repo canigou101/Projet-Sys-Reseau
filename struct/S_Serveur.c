@@ -22,3 +22,10 @@ T_Serveur* creer_serveur(pthread_t thread)
 
     return serveur;
 }
+
+void detruire_serveur(T_Serveur* serveur) 
+{
+    if (serveur == NULL) {return;}
+
+    free(serveur);
+}
