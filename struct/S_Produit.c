@@ -55,7 +55,7 @@ void afficherProduit(T_Produit* p)
     for (int i = 0; i < p->nbIngredients; i++)
     {
         printf("  ingredient %s x %d\n",
-               (p->recette[i]).Ingredient.nom, p->recette[i].quantite);
+               (p->recette[i]).Ingredient->nom, p->recette[i].quantite);
     }
 }
 
