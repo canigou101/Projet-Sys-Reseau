@@ -73,7 +73,7 @@ T_Commande* recupererCommandePrete(T_Barman* b, int idServeur);
 void* threadBarman(void* arg);
 int stockSuffisant(T_Barman* b, T_Produit* p);          
 void consommerStock(T_Barman* b, T_Produit* p);           
-void preparerCommande(T_Barman* b, T_Commande* c);       
+void preparerCommande(T_Barman* b);       
 
 
 void enfiler(T_FileCommandes* f, T_Commande* c);
