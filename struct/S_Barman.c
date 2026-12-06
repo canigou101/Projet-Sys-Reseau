@@ -29,7 +29,9 @@ void *threadBarman(void *arg)
 {
     T_Barman* barman = arg;
     while(barman->actif != 0){
-        
+        pthread_mutex_lock(barman->mutex);
+        preparerCommande(barman);
+        pthread_mutex_unlock(barman->mutex);
     }
     arreterBarman(barman);
     return;
@@ -40,8 +42,8 @@ int stockSuffisant(T_Barman *b, T_Produit *p){
     courantB = b->stock;
     while(courantB != NULL){
         for(int i=0;i<p->nbIngredients;i++){
-            if((p+i)->recette->Ingredient->id == courantB->ligne->Ingredient->id){
-                if((p+i)->recette->quantite > courantB->ligne->quantite){
+            if(p->recette[i].Ingredient->id == courantB->ligne->Ingredient->id){
+                if(p->recette[i].quantite > courantB->ligne->quantite){
                     return 1;
                 };
             }
@@ -55,8 +57,8 @@ void consommerStock(T_Barman *b, T_Produit *p){
     courantB = b->stock;
     while(courantB != NULL){
         for(int i=0;i<p->nbIngredients;i++){
-            if((p+i)->recette->Ingredient->id == courantB->ligne->Ingredient->id){
-                courantB->ligne->quantite -= (p+i)->recette->quantite;
+            if(p->recette[i].Ingredient->id == courantB->ligne->Ingredient->id){
+                courantB->ligne->quantite -= p->recette[i].quantite;
             }
         }
     }   
@@ -68,6 +70,7 @@ void demarrerBarman(T_Barman *b){
         fprintf(stderr, "Pas de barman\n");
         return;
     }
+    int i = recruterServeurs(b,2);
     pthread_mutex_t barmanMutex = PTHREAD_MUTEX_INITIALIZER;
     pthread_t* barmanThread = malloc(sizeof(pthread_t));
     pthread_create(barmanThread, NULL, threadBarman, b);
@@ -154,6 +157,22 @@ T_Commande *recupererCommandePrete(T_Barman *b, int idServeur){
 
 void preparerCommande(T_Barman *b){
     T_Commande* commande = defiler(b->enAttente.tete);
+    T_Stock* stockBase = (T_Stock*)malloc(sizeof(T_Stock));
+    memcpy(stockBase,b->stock,sizeof(T_Stock));
+    for(int j = 0; j<commande->nbProduits;j++){
+        for(int k =0; k<b->nbProduitsCatalogue;k++){
+            if(commande->idProduits[j] == b->catalogue[k]->id){
+                if(stockSuffisant(b,b->catalogue[k]) == 0){
+                    consommerStock(b,b->catalogue[k]);
+                }else{
+                    memcpy(b->stock,stockBase,sizeof(T_Stock));
+                    enfiler(b,commande);
+                    fprintf(stderr, "L'un des produits n'est plus en stock\n");
+                    return;
+                }
+            }
+        }
+    }
     commande->etat = COMMANDE_EN_PREPARATION;
     int tempsTotal =0;
     for(int i = 0; i<b->nbProduitsCatalogue;i++){
