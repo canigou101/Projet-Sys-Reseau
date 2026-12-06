@@ -49,20 +49,24 @@ int main()
 
     printf("Serveur en attente sur le port %d...\n", PORT);
 
-    socket_client = accept(
-        socket_serveur,
-        (struct sockaddr *)&adresse_client,
-        &taille_client);
-
-    if (socket_client < 0)
+    while (1)
     {
-        perror("accept");
-        exit(EXIT_FAILURE);
+        socket_client = accept(
+            socket_serveur,
+            (struct sockaddr *)&adresse_client,
+            &taille_client);
+
+        if (socket_client < 0)
+        {
+            perror("accept");
+            continue;
+        }
+
+        printf("Un client est connecte.\n");
+
+        close(socket_client);
     }
 
-    printf("Un client est connecte.\n");
-
-    close(socket_client);
     close(socket_serveur);
 
     return 0;
