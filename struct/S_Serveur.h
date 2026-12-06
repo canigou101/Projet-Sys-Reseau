@@ -1,3 +1,6 @@
+#ifndef S_SERVEUR_H
+#define S_SERVEUR_H
+
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -24,3 +27,5 @@ void quitter_table(T_Table table);
 void transmettre_commandes();
 void recuperer_commandes();
 void livrer_commandes();
+
+#endif
