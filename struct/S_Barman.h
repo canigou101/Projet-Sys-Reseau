@@ -13,15 +13,6 @@
 #include "S_Stock.c"
 #include "S_Serveur.c"
 
-typedef enum E_EtatCommande
-{
-    COMMANDE_EN_ATTENTE,
-    COMMANDE_EN_PREPARATION,
-    COMMANDE_PRETE,
-    COMMANDE_LIVREE
-} T_EtatCommande;
-
-
 /* File de commandes (FIFO) */
 typedef struct S_FileCommandes
 {
@@ -48,7 +39,7 @@ typedef struct S_Barman
     int nbServeurs;
 
     int actif;                  /* 0 => arrêt du thread */
-} T_Barman;
+}T_Barman;
 
 
 T_Barman* creerBarman(T_Stock* stock, T_Produit** catalogue, int nbProduits);
