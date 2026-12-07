@@ -1,10 +1,17 @@
 #ifndef S_BARMAN_H
 #define S_BARMAN_H
 
+
 #include <pthread.h>
 #include "S_Stock.h"
 #include "S_Produit.h"
 #include "S_Serveur.h"
+#include "S_Commande.h"
+#include "S_Produit.c"
+#include "S_Ingredient.c"
+#include "S_LigneRecette.c"
+#include "S_Stock.c"
+#include "S_Serveur.c"
 
 typedef enum E_EtatCommande
 {
@@ -14,17 +21,6 @@ typedef enum E_EtatCommande
     COMMANDE_LIVREE
 } T_EtatCommande;
 
-/* Une commande = tous les produits d'une table, notée par un serveur */
-typedef struct S_Commande
-{
-    int id;
-    int idTable;
-    int idServeur;              /* serveur qui doit la livrer */
-    int* idProduits;            /* un id de produit par consommation */
-    int nbProduits;
-    T_EtatCommande etat;
-    struct S_Commande* suivant; /* chaînage dans une file */
-} T_Commande;
 
 /* File de commandes (FIFO) */
 typedef struct S_FileCommandes
@@ -64,10 +60,6 @@ void detruireBarman(T_Barman* b);
 int recruterServeurs(T_Barman* b, int nbServeurs);
 
 
-T_Commande* creerCommande(int idTable, int idServeur, int* idProduits, int nbProduits);
-void detruireCommande(T_Commande* c);
-void deposerCommande(T_Barman* b, T_Commande* c);         
-T_Commande* recupererCommandePrete(T_Barman* b, int idServeur); 
 
 
 void* threadBarman(void* arg);
