@@ -181,6 +181,9 @@ void preparerCommande(T_Barman *b){
     sleep(tempsTotal);
     commande->etat = COMMANDE_PRETE;
     enfiler(&(b->pretes),commande);
+    if(b->enAttente.tete == NULL){
+        b->actif = 0;
+    }
 }
 
 void enfiler(T_FileCommandes *f, T_Commande *c){
