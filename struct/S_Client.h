@@ -23,7 +23,7 @@ T_Client* creerClient(char* nom);
 affiche un client
 */
 void afficherClient(T_Client* c);
-
+/*libère la mémoire d'un client*/
 void detruireClient(T_Client* c);
 
 #endif
