@@ -10,13 +10,10 @@
 #include "S_Barman.h"
 #include "S_Produit.h"
 #include "S_Stock.h"
+#include "S_Connexion.h"
+#include "S_Message.h"
+#include "C_Config.h"
 
-#define PORT_PUB        4242
-#define NB_TABLES       10
-#define CAPACITE_TABLE  4
-#define NB_SERVEURS     3
-#define MAX_CLIENTS     64
-#define TAILLE_LIGNE    512
 
 /* ---------- Protocole : une ligne texte par message ---------- */
 typedef enum E_Commande
@@ -34,24 +31,6 @@ typedef enum E_Commande
     CMD_QUIT        /* QUIT              -> quitter le pub */
 } T_Commande_Reseau;
 
-typedef struct S_Message
-{
-    T_Commande_Reseau commande;
-    int argEntier;                  /* idTable, idProduit, vote (1/0)... */
-    char argTexte[TAILLE_LIGNE];    /* texte du SAY */
-} T_Message;
-
-
-typedef struct S_Connexion
-{
-    T_Client* client;
-    int socket;
-    pthread_t thread;
-    int idTable;                    /* -1 si aucune table */
-    int pret;                       /* prêt à commander */
-    int vote;                       /* -1 pas de vote, 0 refus, 1 accord */
-    pthread_mutex_t mutexSocket;    /* un seul écrivain sur la socket */
-} T_Connexion;
 
 
 typedef struct S_Pub
