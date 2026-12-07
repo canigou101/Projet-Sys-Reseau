@@ -18,7 +18,7 @@ typedef struct S_Serveur {
     enum etatServeur etat;
 } T_Serveur;
 
-T_Serveur* creer_serveur(pthread thread);
+T_Serveur* creer_serveur(pthread_t thread);
 void detruire_serveur(T_Serveur* serveur);
 
 void recevoir_appel(T_Client* client);

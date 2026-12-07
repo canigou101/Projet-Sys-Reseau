@@ -6,6 +6,15 @@
 #include "S_Serveur.h"
 #include "S_Barman.h"
 
+typedef enum E_EtatCommande
+{
+    COMMANDE_EN_ATTENTE,
+    COMMANDE_EN_PREPARATION,
+    COMMANDE_PRETE,
+    COMMANDE_LIVREE
+} T_EtatCommande;
+
+
 /* Une commande = tous les produits d'une table, notée par un serveur */
 typedef struct S_Commande
 {

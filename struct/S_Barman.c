@@ -25,9 +25,9 @@ void *threadBarman(void *arg)
 {
     T_Barman* barman = arg;
     while(barman->actif != 0){
-        pthread_mutex_lock(barman->mutex);
+        pthread_mutex_lock(&(barman->mutex));
         preparerCommande(barman);
-        pthread_mutex_unlock(barman->mutex);
+        pthread_mutex_unlock(&(barman->mutex));
     }
     arreterBarman(barman);
     return;
@@ -147,7 +147,7 @@ int main(){
     T_Produit** produits = &produit;
     T_Barman* barman = creerBarman(creerStock(CreerLigne(creerIngredient(0,"test"),1)),produits, 5);
     printf("%d",barman->nbProduitsCatalogue);
-
+    demarrerBarman(barman);
     detruireBarman(barman);
     return 0;
 }
