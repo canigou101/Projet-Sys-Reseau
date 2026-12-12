@@ -1,10 +1,7 @@
 #ifndef S_COMMANDE_H
 #define S_COMMANDE_H
 
-#include "S_Stock.h"
-#include "S_Produit.h"
-#include "S_Serveur.h"
-#include "S_Barman.h"
+
 
 typedef enum E_EtatCommande
 {
@@ -27,10 +24,15 @@ typedef struct S_Commande
     struct S_Commande* suivant; /* chaînage dans une file */
 } T_Commande;
 
+/* File de commandes (FIFO) */
+typedef struct S_FileCommandes
+{
+    T_Commande* tete;
+    T_Commande* queue;
+} T_FileCommandes;
+
 
 T_Commande* creerCommande(int idTable, int idServeur, int* idProduits, int nbProduits);
 void detruireCommande(T_Commande* c);
-void deposerCommande(T_Barman* b, T_Commande* c);         
-T_Commande* recupererCommandePrete(T_Barman* b, int idServeur); 
 
 #endif

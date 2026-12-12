@@ -24,11 +24,19 @@ T_Barman *creerBarman(T_Stock *stock, T_Produit **catalogue, int nbProduits){
 void *threadBarman(void *arg)
 {
     T_Barman* barman = arg;
-    while(barman->actif != 0){
-        pthread_mutex_lock(&(barman->mutex));
-        preparerCommande(barman);
-        pthread_mutex_unlock(&(barman->mutex));
+    while(barman->actif != -1){
+        if(barman->actif == 1){
+            preparerCommande(barman);
+            pthread_mutex_lock(&(barman->comptoir->mutex));
+            deposerCommandePrete(barman);
+            pthread_mutex_unlock(&(barman->comptoir->mutex));
+        }else{
+            pthread_mutex_lock(&(barman->comptoir->mutex));
+            chercherCommande(barman);
+            pthread_mutex_unlock(&(barman->comptoir->mutex));          
+        }
     }
+    finService(barman);
     arreterBarman(barman);
     return;
 }
@@ -67,11 +75,9 @@ void demarrerBarman(T_Barman *b){
         return;
     }
     int i = recruterServeurs(b,2);
-    pthread_mutex_t barmanMutex = PTHREAD_MUTEX_INITIALIZER;
     pthread_t* barmanThread = malloc(sizeof(pthread_t));
     pthread_create(barmanThread, NULL, threadBarman, b);
     b->thread = *barmanThread;
-    b->mutex = barmanMutex;
     b->actif = 1;
 }
 
@@ -115,12 +121,26 @@ int recruterServeurs(T_Barman *b, int nbServeurs){
     pthread_t threads[nbServeurs];
     T_Serveur* serveurs[nbServeurs];
     for(int i=0;i<nbServeurs;i++){
-        pthread_create(threads[i], NULL, threadBarman, &(b->mutex));
+        pthread_create(threads[i], NULL, threadServeur, b);
         serveurs[i] = creer_serveur(threads[i]);
         serveurs[i]->id = i;
     }
     memcpy(b->serveurs,serveurs,nbServeurs*sizeof(T_Serveur*));
     return 0;
+}
+
+void finService(T_Barman* b){
+    if (b == NULL)
+    {
+        fprintf(stderr, "Pas de barman\n");
+        return;
+    }
+    void* res;
+    for(int i =0; i< b->nbServeurs; i++){
+        b->serveurs[i]->etat = FIN_SERVICE;
+        pthread_join(b->serveurs[i]->thread, &res);
+        detruire_serveur(b->serveurs[i]);
+    }
 }
 
 
@@ -140,6 +160,74 @@ T_Commande *defiler(T_FileCommandes *f)
     T_Commande* commandeRetiree = f->tete;
     f->tete = f->tete->suivant;
     return commandeRetiree;
+}
+
+void chercherCommande(T_Barman *b){
+    if (b==NULL || b->comptoir == NULL)
+    {
+        fprintf(stderr,"barman ou comptoir n'est plus, ou n'a jamais été. Signé recuperer commande prête");
+        return;
+    }
+    if(b->comptoir->commandesDeposees.tete != NULL){
+        T_Commande* commande = defiler(&(b->comptoir->commandesDeposees));
+        b->enAttente = commande;
+    }
+}
+
+void preparerCommande(T_Barman *b){
+    if (b==NULL)
+    {
+        fprintf(stderr,"barman n'est plus, ou n'a jamais été. Signé recuperer commande prête");
+        return;
+    }
+    
+    T_Commande* commande = b->enAttente;
+    T_Stock* stockBase = (T_Stock*)malloc(sizeof(T_Stock));
+    if (stockBase==NULL)
+    {
+        fprintf(stderr,"le stock n'est plus ou n'a jamais été. Signé preparerCommande ");
+        return;
+    }
+    
+    memcpy(stockBase,b->stock,sizeof(T_Stock));
+    for(int j = 0; j<commande->nbProduits;j++){
+        for(int k =0; k<b->nbProduitsCatalogue;k++){
+            if(commande->idProduits[j] == b->catalogue[k]->id){
+                if(stockSuffisant(b,b->catalogue[k]) == 0){
+                    consommerStock(b,b->catalogue[k]);
+                }else{
+                    memcpy(b->stock,stockBase,sizeof(T_Stock));
+                    fprintf(stderr, "L'un des produits n'est plus en stock\n");
+                    return;
+                }
+            }
+        }
+    }
+    commande->etat = COMMANDE_EN_PREPARATION;
+    int tempsTotal =0;
+    for(int i = 0; i<b->nbProduitsCatalogue;i++){
+        tempsTotal += b->catalogue[i]->tempsDePrep;
+    }
+    sleep(tempsTotal);
+    commande->etat = COMMANDE_PRETE;
+    b->pretes = commande;
+    b->enAttente = NULL;
+    if(&(b->enAttente) == NULL){
+        b->actif = 0;
+    }
+}
+
+void deposerCommandePrete(T_Barman *b){
+    if (b==NULL || b->comptoir == NULL)
+    {
+        fprintf(stderr,"barman ou comptoir n'est plus, ou n'a jamais été. Signé recuperer commande prête");
+        return;
+    }
+    if(b->comptoir->commandesDeposees.tete != NULL){
+        T_Commande* commande = b->pretes;
+        enfiler(&(b->comptoir->commandesPretes[commande->idServeur]),commande);
+        b->pretes = NULL;
+    }
 }
 
 int main(){

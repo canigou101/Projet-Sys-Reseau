@@ -23,9 +23,52 @@ T_Serveur* creer_serveur(pthread_t thread)
     return serveur;
 }
 
+void *threadServeur(void *arg)
+{
+    T_Serveur* serveur = arg;
+    while(serveur->etat != FIN_SERVICE){
+        if(serveur->etat == EN_TRANSMISSION_DE_COMMANDE){
+            pthread_mutex_lock(&(serveur->comptoir->mutex));
+            deposerCommande(serveur);
+            pthread_mutex_unlock(&(serveur->comptoir->mutex));
+        }else if (serveur->etat == DISPONIBLE){
+            pthread_mutex_lock(&(serveur->comptoir->mutex));
+            if(serveur->comptoir->commandesPretes[serveur->id].tete != NULL){
+                recupererCommandePrete(serveur);
+            }
+            pthread_mutex_unlock(&(serveur->comptoir->mutex));          
+        }
+    }
+    return;
+}
+
 void detruire_serveur(T_Serveur* serveur) 
 {
     if (serveur == NULL) {return;}
 
     free(serveur);
+}
+
+void deposerCommande(T_Serveur* serveur){
+    if (serveur==NULL)
+    {
+        fprintf(stderr,"serveur n'est plus, ou n'a jamais été. Signé déposer commande");
+        return;
+    }
+    serveur->commande->etat = COMMANDE_EN_ATTENTE;
+    enfiler(&(serveur->comptoir->commandesDeposees),serveur->commande);
+    serveur->etat = DISPONIBLE;
+    serveur->commande = NULL;
+    return;
+}
+
+void recupererCommandePrete(T_Serveur* serveur){
+    if (serveur==NULL)
+    {
+        fprintf(stderr,"serveur n'est plus, ou n'a jamais été. Signé recuperer commande prête");
+        exit(EXIT_FAILURE);
+    }
+    serveur->commande = defiler(&(serveur->comptoir->commandesPretes[serveur->id]));
+    serveur->etat = EN_LIVRAISON_DE_COMANDE;
+    return;
 }

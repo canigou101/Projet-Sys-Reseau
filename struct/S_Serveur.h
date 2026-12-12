@@ -4,16 +4,20 @@
 #include <pthread.h>
 #include "S_Client.h"
 #include "S_Table.h"
+#include "S_Comptoir.h"
 
 enum etatServeur {
     DISPONIBLE,
     EN_PRISE_DE_COMMANDE,
     EN_TRANSMISSION_DE_COMMANDE,
-    EN_LIVRAISON_DE_COMANDE
+    EN_LIVRAISON_DE_COMANDE,
+    FIN_SERVICE
 };
 
 typedef struct S_Serveur {
     int id;
+    T_Commande* commande;
+    T_Comptoir* comptoir;
     pthread_t thread;
     enum etatServeur etat;
 } T_Serveur;
@@ -26,9 +30,10 @@ void deplacement(T_Table* table);
 void clients_prets(T_Table* table);
 void enregistrer_commandes(T_Table* table);
 void quitter_table(T_Table* table);
-void transmettre_commandes();
-void recuperer_commandes();
 void livrer_commandes();
+void deposerCommande(T_Serveur* serveur);
+void recupererCommandePrete(T_Serveur* serveur);
+
 
 
 #endif

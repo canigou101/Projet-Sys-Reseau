@@ -7,18 +7,13 @@
 #include "S_Produit.h"
 #include "S_Serveur.h"
 #include "S_Commande.h"
+#include "S_Comptoir.h"
 #include "S_Produit.c"
 #include "S_Ingredient.c"
 #include "S_LigneRecette.c"
 #include "S_Stock.c"
 #include "S_Serveur.c"
 
-/* File de commandes (FIFO) */
-typedef struct S_FileCommandes
-{
-    T_Commande* tete;
-    T_Commande* queue;
-} T_FileCommandes;
 
 typedef struct S_Barman
 {
@@ -28,15 +23,16 @@ typedef struct S_Barman
     T_Produit** catalogue;      /* produits disponibles */
     int nbProduitsCatalogue;
 
-    T_FileCommandes enAttente;  /* déposées par les serveurs */
-    T_FileCommandes pretes;     /* récupérées par les serveurs */
+    T_Commande* enAttente;  /* déposées par les serveurs */
+    T_Commande* pretes;     /* récupérées par les serveurs */
 
-    pthread_mutex_t mutex;              /* protège les deux files */
     pthread_cond_t condNouvelleCommande;/* réveille le barman */
     pthread_cond_t condCommandePrete;   /* réveille les serveurs */
 
     T_Serveur** serveurs;       /* serveurs recrutés au démarrage */
     int nbServeurs;
+
+    T_Comptoir* comptoir;
 
     int actif;                  /* 0 => arrêt du thread */
 }T_Barman;
@@ -55,8 +51,11 @@ int recruterServeurs(T_Barman* b, int nbServeurs);
 
 void* threadBarman(void* arg);
 int stockSuffisant(T_Barman* b, T_Produit* p);          
-void consommerStock(T_Barman* b, T_Produit* p);           
-void preparerCommande(T_Barman* b);       
+void consommerStock(T_Barman* b, T_Produit* p); 
+
+void chercherCommande(T_Barman *b);
+void preparerCommande(T_Barman *b);
+void deposerCommandePrete(T_Barman *b);
 
 
 void enfiler(T_FileCommandes* f, T_Commande* c);
