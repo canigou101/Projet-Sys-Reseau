@@ -1,7 +1,7 @@
 #ifndef S_BARMAN_H
 #define S_BARMAN_H
 
-
+#include <unistd.h>
 #include <pthread.h>
 #include "S_Stock.h"
 #include "S_Produit.h"
@@ -45,7 +45,7 @@ void detruireBarman(T_Barman* b);
 
 
 int recruterServeurs(T_Barman* b, int nbServeurs);
-
+void finService(T_Barman* b);
 
 
 
@@ -57,8 +57,5 @@ void chercherCommande(T_Barman *b);
 void preparerCommande(T_Barman *b);
 void deposerCommandePrete(T_Barman *b);
 
-
-void enfiler(T_FileCommandes* f, T_Commande* c);
-T_Commande* defiler(T_FileCommandes* f);
 
 #endif

@@ -34,5 +34,7 @@ typedef struct S_FileCommandes
 
 T_Commande* creerCommande(int idTable, int idServeur, int* idProduits, int nbProduits);
 void detruireCommande(T_Commande* c);
+void enfiler(T_FileCommandes* f, T_Commande* c);
+T_Commande* defiler(T_FileCommandes* f);
 
 #endif

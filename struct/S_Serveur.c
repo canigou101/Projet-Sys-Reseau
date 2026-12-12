@@ -39,7 +39,7 @@ void *threadServeur(void *arg)
             pthread_mutex_unlock(&(serveur->comptoir->mutex));          
         }
     }
-    return;
+    return 0;
 }
 
 void detruire_serveur(T_Serveur* serveur) 

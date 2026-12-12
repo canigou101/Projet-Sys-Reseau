@@ -38,7 +38,7 @@ void *threadBarman(void *arg)
     }
     finService(barman);
     arreterBarman(barman);
-    return;
+    return 0;
 }
 
 int stockSuffisant(T_Barman *b, T_Produit *p){
@@ -111,17 +111,17 @@ int recruterServeurs(T_Barman *b, int nbServeurs){
     if (b == NULL)
     {
         fprintf(stderr, "Pas de barman\n");
-        return;
+        return 1;
     }else if(nbServeurs < 0){
         fprintf(stderr, "Parametre nbServeurs invalide\n");
-        return;
+        return 1;
     }
     b->nbServeurs = nbServeurs;
     b->serveurs = (T_Serveur**)malloc(nbServeurs*sizeof(T_Serveur*));
     pthread_t threads[nbServeurs];
     T_Serveur* serveurs[nbServeurs];
     for(int i=0;i<nbServeurs;i++){
-        pthread_create(threads[i], NULL, threadServeur, b);
+        pthread_create(&threads[i], NULL, threadServeur, b);
         serveurs[i] = creer_serveur(threads[i]);
         serveurs[i]->id = i;
     }
@@ -144,23 +144,6 @@ void finService(T_Barman* b){
 }
 
 
-void enfiler(T_FileCommandes *f, T_Commande *c){
-    c->id = f->queue->id + 1;
-    f->queue->suivant = c;
-    f->queue = c;
-    return;
-}
-
-T_Commande *defiler(T_FileCommandes *f)
-{
-    if(f == NULL){
-        fprintf(stderr, "File de commandes déjà vide\n");
-        return;
-    }
-    T_Commande* commandeRetiree = f->tete;
-    f->tete = f->tete->suivant;
-    return commandeRetiree;
-}
 
 void chercherCommande(T_Barman *b){
     if (b==NULL || b->comptoir == NULL)

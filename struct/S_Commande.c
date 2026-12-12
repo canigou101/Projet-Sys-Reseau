@@ -18,6 +18,24 @@ T_Commande *creerCommande(int idTable, int idServeur, int *idProduits, int nbPro
     return commande;
 }
 
+void enfiler(T_FileCommandes *f, T_Commande *c){
+    c->id = f->queue->id + 1;
+    f->queue->suivant = c;
+    f->queue = c;
+    return;
+}
+
+T_Commande *defiler(T_FileCommandes *f)
+{
+    if(f == NULL){
+        fprintf(stderr, "File de commandes déjà vide\n");
+        return;
+    }
+    T_Commande* commandeRetiree = f->tete;
+    f->tete = f->tete->suivant;
+    return commandeRetiree;
+}
+
 
 void detruireCommande(T_Commande *c){
     if (c==NULL)
