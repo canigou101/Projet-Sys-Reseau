@@ -1,171 +1,260 @@
 #include <string.h>
-#include <time.h>
 #include <unistd.h>
 #include <errno.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include "S_Pub.h"
+#include "S_Salle.h"
+#include "S_Reseau.h"
 
-/* argument passé au thread de chaque client */
+
 typedef struct
 {
     T_Pub* pub;
     T_Connexion* cn;
 } T_ArgClient;
 
-/* ================= Journalisation ================= */
 
-void logPub(T_Pub* p, const char* fmt, ...)
-{
-    if (p == NULL || p->log == NULL) return;
-
-    char horodatage[32];
-    time_t t = time(NULL);
-    struct tm tmv;
-    localtime_r(&t, &tmv);
-    strftime(horodatage, sizeof(horodatage), "%Y-%m-%d %H:%M:%S", &tmv);
-
-    pthread_mutex_lock(&p->mutexLog);
-    fprintf(p->log, "[%s] ", horodatage);
-    va_list args;
-    va_start(args, fmt);
-    vfprintf(p->log, fmt, args);
-    va_end(args);
-    fprintf(p->log, "\n");
-    fflush(p->log);
-    pthread_mutex_unlock(&p->mutexLog);
-}
-
-/* ================= Réseau / protocole ================= */
-
-int envoyerLigne(T_Connexion* cn, const char* fmt, ...)
-{
-    char buf[TAILLE_LIGNE + 2];
-    va_list args;
-    va_start(args, fmt);
-    int n = vsnprintf(buf, TAILLE_LIGNE, fmt, args);
-    va_end(args);
-    if (n < 0) return -1;
-    if (n > TAILLE_LIGNE - 1) n = TAILLE_LIGNE - 1;
-    buf[n++] = '\n';
-
-    pthread_mutex_lock(&cn->mutexSocket);
-    int envoye = 0;
-    while (envoye < n)
-    {
-        ssize_t r = send(cn->socket, buf + envoye, n - envoye, MSG_NOSIGNAL);
-        if (r <= 0)
-        {
-            pthread_mutex_unlock(&cn->mutexSocket);
-            return -1;
-        }
-        envoye += (int)r;
-    }
-    pthread_mutex_unlock(&cn->mutexSocket);
-    return 0;
-}
-
-int recevoirLigne(T_Connexion* cn, char* buf, int taille)
-{
-    int i = 0;
-    while (i < taille - 1)
-    {
-        char c;
-        ssize_t r = recv(cn->socket, &c, 1, 0);
-        if (r <= 0) return -1;          /* déconnexion ou erreur */
-        if (c == '\n') break;
-        if (c != '\r') buf[i++] = c;
-    }
-    buf[i] = '\0';
-    return i;
-}
-
-T_Message parserMessage(const char* ligne)
-{
-    T_Message m;
-    m.commande = CMD_INCONNUE;
-    m.argEntier = 0;
-    m.argTexte[0] = '\0';
-
-    if (strcmp(ligne, "TABLES") == 0)          m.commande = CMD_TABLES;
-    else if (strcmp(ligne, "MENU") == 0)       m.commande = CMD_MENU;
-    else if (strcmp(ligne, "LEAVE") == 0)      m.commande = CMD_LEAVE;
-    else if (strcmp(ligne, "CALL") == 0)       m.commande = CMD_CALL;
-    else if (strcmp(ligne, "QUIT") == 0)       m.commande = CMD_QUIT;
-    else if (strcmp(ligne, "READY") == 0)      { m.commande = CMD_READY; m.argEntier = 1; }
-    else if (strcmp(ligne, "NOTREADY") == 0)   { m.commande = CMD_READY; m.argEntier = 0; }
-    else if (sscanf(ligne, "JOIN %d", &m.argEntier) == 1)   m.commande = CMD_JOIN;
-    else if (sscanf(ligne, "ORDER %d", &m.argEntier) == 1)  m.commande = CMD_ORDER;
-    else if (strncmp(ligne, "SAY ", 4) == 0)
-    {
-        m.commande = CMD_SAY;
-        strncpy(m.argTexte, ligne + 4, TAILLE_LIGNE - 1);
-        m.argTexte[TAILLE_LIGNE - 1] = '\0';
-    }
-    return m;
-}
-
-/* ================= Création / destruction ================= */
-
-/* Catalogue et stock de démonstration (tableau temporaire, copié par creerBarman) */
-static T_Produit** initialiserCatalogue(int* nb, T_Stock** stock)
-{
-    const char* noms[] = {"Biere", "Cola", "Cafe", "Vin"};
-    int temps[] = {2, 1, 3, 2};
-    *nb = 4;
-    T_Produit** cat = malloc(*nb * sizeof(T_Produit*));
-    *stock = NULL;
-
-    for (int i = 0; i < *nb; i++)
-    {
-        T_Ingredient* ing = creerIngredient(i, (char*)noms[i]);
-        T_LigneRecette* ligne = CreerLigne(ing, 1);
-        cat[i] = creerProduit(i, (char*)noms[i], temps[i], ligne, 1);
-        free(ligne);   /* creerProduit a copié la ligne */
-
-        T_Ingredient* ingStock = creerIngredient(i, (char*)noms[i]);
-        *stock = AjouterAuStock(*stock, CreerLigne(ingStock, 50));
-    }
-    return cat;
-}
 
 T_Pub* creerPub(void)
 {
-    T_Pub* p = malloc(sizeof(T_Pub));
+    T_Pub* p = calloc(1, sizeof(T_Pub));
     if (p == NULL)
     {
         fprintf(stderr, "Erreur allocation pub\n");
         return NULL;
     }
-    memset(p, 0, sizeof(T_Pub));
-    p->socketServeur = -1;
-    p->actif = 1;
 
     pthread_mutex_init(&p->mutexTables, NULL);
     pthread_mutex_init(&p->mutexConnexions, NULL);
-    pthread_mutex_init(&p->mutexLog, NULL);
+    pthread_cond_init(&p->condVote, NULL);
 
-    p->log = fopen("pub.log", "a");
+    p->log = logOuvrir("pub.log");
 
-    /* tables */
+   
     p->nbTables = NB_TABLES;
     p->tables = malloc(NB_TABLES * sizeof(T_Table*));
+    if (p->tables == NULL)
+    {
+        fprintf(stderr, "Erreur allocation tables\n");
+        return NULL;
+    }
     for (int i = 0; i < NB_TABLES; i++)
         p->tables[i] = creerTable(CAPACITE_TABLE);
 
-    /* catalogue, stock, barman, serveurs */
-    T_Stock* stock = NULL;
-    int nb = 0;
-    T_Produit** catalogue = initialiserCatalogue(&nb, &stock);
-    p->barman = creerBarman(stock, catalogue, nb);
-    free(catalogue);   /* le barman a copié le tableau de pointeurs */
-    if (p->barman == NULL)
+    
+    p->socketServeur = socket(AF_INET, SOCK_STREAM, 0);
+    if (p->socketServeur < 0)
     {
-        fprintf(stderr, "Erreur creation barman\n");
+        perror("socket");
         return NULL;
     }
-    recruterServeurs(p->barman, NB_SERVEURS);
 
-    logPub(p, "Pub cree : %d tables de %d places, %d serveurs",
-           NB_TABLES, CAPACITE_TABLE, NB_SERVEURS);
+    int opt = 1;
+    setsockopt(p->socketServeur, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+
+    struct sockaddr_in adr;
+    memset(&adr, 0, sizeof(adr));
+    adr.sin_family = AF_INET;
+    adr.sin_addr.s_addr = INADDR_ANY;
+    adr.sin_port = htons(PORT_PUB);
+
+    if (bind(p->socketServeur, (struct sockaddr*)&adr, sizeof(adr)) < 0)
+    {
+        perror("bind");
+        return NULL;
+    }
+    if (listen(p->socketServeur, 10) < 0)
+    {
+        perror("listen");
+        return NULL;
+    }
+
+    logEcrire(p->log, "Pub cree : %d tables de %d places, port %d",
+              NB_TABLES, CAPACITE_TABLE, PORT_PUB);
+    return p;
+}
+
+
+
+static void* threadClient(void* arg)
+{
+    T_Pub* p = ((T_ArgClient*)arg)->pub;
+    T_Connexion* cn = ((T_ArgClient*)arg)->cn;
+    free(arg);
+
+    char ligne[TAILLE_LIGNE];
+    int fin = 0;
+    logEcrire(p->log, "Nouvelle connexion (socket %d)", cn->socket);
+
+    while (!fin && recevoirLigne(cn, ligne, sizeof(ligne)) >= 0)
+    {
+        T_Message m = parserMessage(ligne);
+
+        if (cn->client == NULL && m.commande != CMD_HELLO && m.commande != CMD_QUIT)
+        {
+            envoyerLigne(cn, "ERR faire HELLO <nom> d'abord");
+            continue;
+        }
+
+        switch (m.commande)
+        {
+        case CMD_HELLO:
+            if (cn->client != NULL)
+            {
+                envoyerLigne(cn, "ERR deja identifie");
+                break;
+            }
+            cn->client = creerClient(m.argTexte);
+            envoyerLigne(cn, "OK");
+            logEcrire(p->log, "HELLO %s", m.argTexte);
+            break;
+
+        case CMD_TABLES:
+            envoyerTables(p, cn);
+            break;
+
+        case CMD_MENU:
+            envoyerLigne(cn, "MENU 0:Biere 1:Cola 2:Cafe 3:Vin");
+            break;
+
+        case CMD_JOIN:
+            traiterJoin(p, cn, m.argEntier);
+            break;
+
+        case CMD_VOTE:
+            pthread_mutex_lock(&p->mutexConnexions);
+            cn->vote = m.argEntier;
+            pthread_cond_broadcast(&p->condVote);
+            pthread_mutex_unlock(&p->mutexConnexions);
+            break;
+
+        case CMD_LEAVE:
+            if (cn->idTable == -1) envoyerLigne(cn, "ERR pas a une table");
+            else { quitterTable(p, cn); envoyerLigne(cn, "OK"); }
+            break;
+
+        case CMD_SAY:
+            if (cn->idTable == -1) envoyerLigne(cn, "ERR pas a une table");
+            else diffuserTable(p, cn->idTable, cn, "MSG %s %s",
+                               cn->client->nom, m.argTexte);
+            break;
+
+        case CMD_READY:
+            cn->pret = m.argEntier;
+            envoyerLigne(cn, "OK");
+            break;
+
+        case CMD_CALL:
+        case CMD_ORDER:
+            envoyerLigne(cn, "ERR pas encore disponible");
+            break;
+
+        case CMD_QUIT:
+            envoyerLigne(cn, "OK");
+            fin = 1;
+            break;
+
+        default:
+            envoyerLigne(cn, "ERR commande inconnue");
+            break;
+        }
+    }
+
+    
+    if (cn->client != NULL) quitterTable(p, cn);
+
+    pthread_mutex_lock(&p->mutexConnexions);
+    for (int i = 0; i < p->nbConnexions; i++)
+    {
+        if (p->connexions[i] == cn)
+        {
+            p->connexions[i] = p->connexions[--p->nbConnexions];
+            break;
+        }
+    }
+    pthread_cond_broadcast(&p->condVote);
+    pthread_mutex_unlock(&p->mutexConnexions);
+
+    logEcrire(p->log, "Deconnexion %s", cn->client ? cn->client->nom : "(anonyme)");
+    close(cn->socket);
+    detruireClient(cn->client);             
+    pthread_mutex_destroy(&cn->mutexSocket);
+    free(cn);
+    return NULL;
+}
+
+
+
+void boucleAccept(T_Pub* p)
+{
+    while (1)
+    {
+        int s = accept(p->socketServeur, NULL, NULL);
+        if (s < 0)
+        {
+            if (errno == EINTR) continue;
+            perror("accept");
+            break;
+        }
+
+        T_Connexion* cn = calloc(1, sizeof(T_Connexion));
+        if (cn == NULL)
+        {
+            close(s);
+            continue;
+        }
+        cn->socket = s;
+        cn->idTable = -1;
+        cn->vote = -1;
+        pthread_mutex_init(&cn->mutexSocket, NULL);
+
+        pthread_mutex_lock(&p->mutexConnexions);
+        if (p->nbConnexions >= MAX_CLIENTS)
+        {
+            pthread_mutex_unlock(&p->mutexConnexions);
+            envoyerLigne(cn, "ERR pub complet");
+            close(s);
+            pthread_mutex_destroy(&cn->mutexSocket);
+            free(cn);
+            continue;
+        }
+        p->connexions[p->nbConnexions++] = cn;
+        pthread_mutex_unlock(&p->mutexConnexions);
+
+        T_ArgClient* a = malloc(sizeof(T_ArgClient));
+        if (a == NULL)
+        {
+            /* échec d'allocation : on retire la connexion et on ferme */
+            pthread_mutex_lock(&p->mutexConnexions);
+            for (int i = 0; i < p->nbConnexions; i++)
+                if (p->connexions[i] == cn)
+                {
+                    p->connexions[i] = p->connexions[--p->nbConnexions];
+                    break;
+                }
+            pthread_mutex_unlock(&p->mutexConnexions);
+            close(s);
+            pthread_mutex_destroy(&cn->mutexSocket);
+            free(cn);
+            continue;
+        }
+        a->pub = p;
+        a->cn = cn;
+        pthread_create(&cn->thread, NULL, threadClient, a);
+        pthread_detach(cn->thread);
+    }
+}
+
+int main(void)
+{
+    T_Pub* p = creerPub();
+    if (p == NULL)
+    {
+        fprintf(stderr, "Impossible de demarrer le pub\n");
+        return 1;
+    }
+    boucleAccept(p);
+    return 0;
+}

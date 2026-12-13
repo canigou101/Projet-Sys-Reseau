@@ -1,7 +1,8 @@
 #ifndef S_CONNEXION_H
 #define S_CONNEXION_H
 
-
+#include <pthread.h>
+#include "S_Client.h"
 
 typedef struct S_Connexion
 {
