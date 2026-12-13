@@ -44,12 +44,17 @@ void *threadServeur(void *arg)
     return 0;
 }
 
-/*void deplacement(T_Serveur* s, T_Table* t) 
+int deplacement(T_Serveur* s, T_Table* t) 
 {
-    sleep(3);
-
-
-}*/
+    if (t->serveur == NULL) {
+        sleep(3);
+        t->serveur = s;
+        return 0;
+    } 
+    
+    fprintf(stderr, "Il y a déjà un serveur à cette table.");
+    return 1;
+}
 
 int recevoirAppel(T_Serveur* s, T_Client* c, T_Table* t)
 {
@@ -65,7 +70,7 @@ int recevoirAppel(T_Serveur* s, T_Client* c, T_Table* t)
 
 
     s->etat = EN_PRISE_DE_COMMANDE;
-    deplacement(t);
+    deplacement(s, t);
 
     return 1;
 }
