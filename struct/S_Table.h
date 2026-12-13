@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include "S_Client.h"
+#include "S_Serveur.h"
 
 extern int idIncrT;
 
@@ -24,6 +25,7 @@ typedef struct S_Table
     int capacite;
     T_EtatTable etat;
     T_Client **tabClient;
+    T_Serveur* serveur = NULL;
 
 }T_Table;
 
