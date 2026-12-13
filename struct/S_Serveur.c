@@ -1,4 +1,6 @@
 #include "S_Serveur.h"
+#include "S_Pub.h"
+#include "S_Table.h"
 
 static int identifiantServeur = 0;
 
@@ -42,6 +44,32 @@ void *threadServeur(void *arg)
     return 0;
 }
 
+/*void deplacement(T_Serveur* s, T_Table* t) 
+{
+    sleep(3);
+
+
+}*/
+
+int recevoirAppel(T_Serveur* s, T_Client* c, T_Table* t)
+{
+    if (s->thread == NULL) 
+    {
+        return -1;
+    }
+
+    if (s->etat != DISPONIBLE) 
+    {
+        return 0;
+    }
+
+
+    s->etat = EN_PRISE_DE_COMMANDE;
+    deplacement(t);
+
+    return 1;
+}
+
 void detruire_serveur(T_Serveur* serveur) 
 {
     if (serveur == NULL) {return;}
@@ -72,3 +100,4 @@ void recupererCommandePrete(T_Serveur* serveur){
     serveur->etat = EN_LIVRAISON_DE_COMANDE;
     return;
 }
+

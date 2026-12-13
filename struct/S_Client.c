@@ -1,4 +1,7 @@
 #include "S_Client.h"
+#include "S_Pub.h"
+#include "S_Serveur.h"
+#include <cstdlib>
 
 int incrId=0;
 
@@ -43,3 +46,22 @@ void detruireClient(T_Client* c)
     free(c->nom);
     free(c);
 }
+
+int appelerServeur(T_Client* c, T_Serveur* s) 
+{
+    int reussite_appel = recevoir_appel(s, c);
+    
+    if (reussite_appel == -1) 
+    {
+        fprintf(stderr, "Serveur inexistant, appel annulé");
+        return 1;
+    }
+
+    if (reussite_appel == 0) {
+        fprintf(stderr, "Serveur indisponible actuellement, veuillez re-tenter ultérieurement...");
+        return 1;
+    }
+
+    return 0;
+}
+

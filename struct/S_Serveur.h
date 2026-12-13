@@ -25,7 +25,8 @@ typedef struct S_Serveur {
 T_Serveur* creer_serveur(pthread_t thread);
 void detruire_serveur(T_Serveur* serveur);
 
-void recevoir_appel(T_Client* client);
+/*Retourne -1 si le serveur n'existe pas, 0 si indisponible, et 1 si l'appel passe*/
+int recevoir_appel(T_Serveur* s, T_Client* c, T_Table* t);
 void deplacement(T_Table* table);
 void clients_prets(T_Table* table);
 void enregistrer_commandes(T_Table* table);
