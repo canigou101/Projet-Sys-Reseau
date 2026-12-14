@@ -131,3 +131,33 @@ const char* nomEtat(T_EtatTable e){
     }
     return "INCONNU";
 }
+
+int appelerServeur(T_Serveur* s) 
+{
+    int reussite_appel = recevoir_appel(s);
+    
+    if (reussite_appel == -1) 
+    {
+        fprintf(stderr, "Serveur inexistant, appel annulé");
+        return 1;
+    }
+
+    if (reussite_appel == 0) {
+        fprintf(stderr, "Serveur indisponible actuellement, veuillez re-tenter ultérieurement...");
+        return 1;
+    }
+
+    return 0;
+}
+
+int deplacement(T_Table* t, T_Serveur* s) 
+{
+    if (t->serveur == NULL) {
+        sleep(3);
+        t->serveur = s;
+        return 0;
+    } 
+    
+    fprintf(stderr, "Il y a déjà un serveur à cette table.");
+    return 1;
+}

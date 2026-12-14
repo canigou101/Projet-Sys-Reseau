@@ -1,6 +1,4 @@
 #include "S_Serveur.h"
-#include "S_Pub.h"
-#include "S_Table.h"
 
 static int identifiantServeur = 0;
 
@@ -44,21 +42,9 @@ void *threadServeur(void *arg)
     return 0;
 }
 
-int deplacement(T_Serveur* s, T_Table* t) 
+int recevoirAppel(T_Serveur* s)
 {
-    if (t->serveur == NULL) {
-        sleep(3);
-        t->serveur = s;
-        return 0;
-    } 
-    
-    fprintf(stderr, "Il y a déjà un serveur à cette table.");
-    return 1;
-}
-
-int recevoirAppel(T_Serveur* s, T_Client* c, T_Table* t)
-{
-    if (s->thread == NULL) 
+    if (!s->thread) 
     {
         return -1;
     }
@@ -70,7 +56,6 @@ int recevoirAppel(T_Serveur* s, T_Client* c, T_Table* t)
 
 
     s->etat = EN_PRISE_DE_COMMANDE;
-    deplacement(s, t);
 
     return 1;
 }

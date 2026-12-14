@@ -26,7 +26,6 @@ typedef struct S_Table
     T_EtatTable etat;
     T_Client **tabClient;
     T_Serveur* serveur = NULL;
-
 }T_Table;
 
 /*
@@ -49,6 +48,10 @@ void detruireTable(T_Table *t);
 
 
 void changerEtat(T_Table* t, T_EtatTable nouvelEtat);
+
+/* Permet d'appeler un serveur. Retourne 1 si ça passe pas, 0 si ça passe*/
+int appelerServeur(T_Serveur* s);
+int deplacement(T_Table* t, T_Serveur* s);
 
 
 const char* nomEtat(T_EtatTable e);
