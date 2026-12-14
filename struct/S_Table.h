@@ -25,7 +25,7 @@ typedef struct S_Table
     int capacite;
     T_EtatTable etat;
     T_Client **tabClient;
-    T_Serveur* serveur = NULL;
+    T_Serveur* serveur;
 }T_Table;
 
 /*

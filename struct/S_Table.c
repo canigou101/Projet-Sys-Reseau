@@ -20,6 +20,7 @@ T_Table* creerTable(int capacite){
     res->id=idIncrT;
     res->capacite=capacite;
     res->etat = TABLE_LIBRE;
+    res->serveur = NULL;
     
 
     for (int i = 0; i < capacite; i++)
