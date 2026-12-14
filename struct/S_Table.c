@@ -135,7 +135,7 @@ const char* nomEtat(T_EtatTable e){
 
 int appelerServeur(T_Serveur* s) 
 {
-    int reussite_appel = recevoir_appel(s);
+    int reussite_appel = recevoirAppel(s);
     
     if (reussite_appel == -1) 
     {
