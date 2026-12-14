@@ -1,7 +1,6 @@
 #ifndef S_CLIENT_H
 #define S_CLIENT_H
 
-
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>

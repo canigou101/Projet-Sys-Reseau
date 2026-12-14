@@ -24,6 +24,7 @@ typedef struct S_Pub
     pthread_cond_t condVote;            
 
     T_Log* log;
+    
 } T_Pub;
 
 
