@@ -53,6 +53,9 @@ void changerEtat(T_Table* t, T_EtatTable nouvelEtat);
 int appelerServeur(T_Serveur* s);
 int deplacement(T_Table* t, T_Serveur* s);
 
+void clients_prets(T_Table* t);
+void enregistrer_commandes(T_Serveur* s, T_Table* t);
+void quitter_table(T_Table* t);
 
 const char* nomEtat(T_EtatTable e);
 #endif
