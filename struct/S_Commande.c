@@ -29,7 +29,7 @@ T_Commande *defiler(T_FileCommandes *f)
 {
     if(f == NULL){
         fprintf(stderr, "File de commandes déjà vide\n");
-        return;
+        return NULL;
     }
     T_Commande* commandeRetiree = f->tete;
     f->tete = f->tete->suivant;

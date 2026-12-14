@@ -2,7 +2,8 @@
 #define S_SERVEUR_H
 
 #include <pthread.h>
-
+#include <stdio.h>
+#include <stdlib.h>
 #include "S_Comptoir.h"
 
 enum etatServeur {
