@@ -6,9 +6,9 @@
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
-#include "C_Config.h"
-#include "S_Reseau.h"
-#include "S_Log.h"
+#include "../struct/C_Config.h"
+#include "../struct/S_Reseau.h"
+#include "../struct/S_Log.h"
 
 static T_Log* logc;
 
