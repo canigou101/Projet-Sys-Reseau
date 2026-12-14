@@ -262,8 +262,7 @@ void livrer_commandes(T_Serveur* s)
     if (table != NULL && table->serveur == s)
     {
         table->serveur = NULL;
-
-        changerEtat(table, TABLE_OCCUPEE);
+        changerEtat(table, TABLE_LIBRE);
     }
 
     pthread_mutex_unlock(&s->pub->mutexTables);

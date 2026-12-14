@@ -22,11 +22,11 @@ mainClient.o : ${client}mainClient.c
 	gcc ${opt} ${client}mainClient.c
 
 
-S_Pub.o : Struct/S_Pub.c
-	gcc ${opt} Struct/S_Pub.c
+S_Pub.o : struct/S_Pub.c
+	gcc ${opt} struct/S_Pub.c
 
 
-S_Salle.o : Struct/S_Salle.c
+S_Salle.o : struct/S_Salle.c
 	gcc ${opt} Struct/S_Salle.c
 
 

@@ -1,7 +1,7 @@
 #ifndef S_COMMANDE_H
 #define S_COMMANDE_H
 
-
+extern int idCommandeGlob;
 
 typedef enum E_EtatCommande
 {
