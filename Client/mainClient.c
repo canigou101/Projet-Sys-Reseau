@@ -1,46 +1,72 @@
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#include "C_Config.h"
+#include "S_Reseau.h"
+#include "S_Log.h"
 
-#define PORT 4242
+static T_Log* logc;
 
-int main()
+static void* threadLecture(void* arg)
 {
-    int socket_client;
+    int s = *(int*)arg;
+    char buf[TAILLE_LIGNE];
 
-    struct sockaddr_in adresse_serveur;
-
-    socket_client = socket(AF_INET, SOCK_STREAM, 0);
-
-    if (socket_client < 0)
+    while (reseauRecevoirLigne(s, buf, sizeof(buf)) >= 0)
     {
-        perror("socket");
-        exit(EXIT_FAILURE);
+        printf("< %s\n", buf);
+        fflush(stdout);
+        logEcrire(logc, "< %s", buf);
+    }
+    printf("Connexion fermee par le pub.\n");
+    logEcrire(logc, "Connexion fermee par le pub");
+    exit(0);
+    return NULL;
+}
+
+int main(int argc, char** argv)
+{
+    const char* ip = (argc > 1) ? argv[1] : "127.0.0.1";
+    logc = logOuvrir("client.log");
+
+    int s = socket(AF_INET, SOCK_STREAM, 0);
+    if (s < 0) { perror("socket"); return 1; }
+
+    struct sockaddr_in adr;
+    memset(&adr, 0, sizeof(adr));
+    adr.sin_family = AF_INET;
+    adr.sin_port = htons(PORT_PUB);
+    if (inet_pton(AF_INET, ip, &adr.sin_addr) != 1)
+    {
+        fprintf(stderr, "Adresse IP invalide : %s\n", ip);
+        return 1;
     }
 
-    adresse_serveur.sin_family = AF_INET;
-    adresse_serveur.sin_port = htons(PORT);
-
-    inet_pton(
-        AF_INET,
-        "127.0.0.1",
-        &adresse_serveur.sin_addr);
-
-    if (connect(
-            socket_client,
-            (struct sockaddr *)&adresse_serveur,
-            sizeof(adresse_serveur)) < 0)
+    if (connect(s, (struct sockaddr*)&adr, sizeof(adr)) < 0)
     {
         perror("connect");
-        exit(EXIT_FAILURE);
+        return 1;
+    }
+    logEcrire(logc, "Connecte a %s:%d", ip, PORT_PUB);
+
+    pthread_t th;
+    pthread_create(&th, NULL, threadLecture, &s);
+
+    char ligne[TAILLE_LIGNE];
+    while (fgets(ligne, sizeof(ligne), stdin) != NULL)
+    {
+        ligne[strcspn(ligne, "\r\n")] = '\0';
+        if (ligne[0] == '\0') continue;
+        logEcrire(logc, "> %s", ligne);
+        if (reseauEnvoyerLigne(s, NULL, "%s", ligne) < 0) break;
     }
 
-    printf("Connecte au serveur.\n");
-
-    close(socket_client);
-
+    close(s);
+    logFermer(logc);
     return 0;
 }
