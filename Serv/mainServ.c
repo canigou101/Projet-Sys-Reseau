@@ -1,4 +1,4 @@
-#include "S_Pub.h"
+#include "../struct/S_Pub.h"
 
 int main(void)
 {
