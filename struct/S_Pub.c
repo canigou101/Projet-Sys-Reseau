@@ -147,9 +147,55 @@ static void* threadClient(void* arg)
             break;
 
         case CMD_CALL:
-        case CMD_ORDER:
-            envoyerLigne(cn, "ERR pas encore disponible");
-            break;
+{
+    if (cn->idTable == -1)
+    {
+        envoyerLigne(cn, "ERR pas a une table");
+        break;
+    }
+
+    if (p->surAppel == NULL)
+    {
+        envoyerLigne(cn, "ERR aucun serveur disponible");
+        break;
+    }
+
+    p->surAppel(p, cn);
+
+    break;
+}
+
+case CMD_ORDER:
+{
+    if (cn->idTable == -1)
+    {
+        envoyerLigne(cn, "ERR pas a une table");
+        break;
+    }
+
+    if (p->surCommande == NULL)
+    {
+        envoyerLigne(cn, "ERR commande indisponible");
+        break;
+    }
+
+    int resultat = p->surCommande(
+        p,
+        cn,
+        m.argEntier
+    );
+
+    if (resultat == 1)
+    {
+        envoyerLigne(cn, "OK");
+    }
+    else
+    {
+        envoyerLigne(cn, "ERR commande refusee");
+    }
+
+    break;
+}
 
         case CMD_QUIT:
             envoyerLigne(cn, "OK");

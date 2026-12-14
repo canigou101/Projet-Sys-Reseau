@@ -1,226 +1,592 @@
 #include "S_Barman.h"
+#include "C_Config.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
 
 
-T_Barman *creerBarman(T_Stock *stock, T_Produit **catalogue, int nbProduits){
-     if (stock == NULL || nbProduits < 0 || *catalogue == NULL)
-    {
-        fprintf(stderr, "parametres invalides dans creerBarman\n");
-        return NULL;
-    }
-    T_Barman* barman = (T_Barman*)malloc(sizeof(T_Barman));
-    if (barman == NULL)
-    {
-        fprintf(stderr, "Erreur allocation produit\n");
-        return NULL;
-    }
-    barman->stock = creerStock(stock->ligne);
-    barman->stock->maillonSuivant = stock ->maillonSuivant;
-    barman->catalogue = (T_Produit**)malloc(nbProduits*sizeof(T_Produit*));
-    memcpy(barman->catalogue,catalogue,nbProduits*sizeof(T_Produit*));
-    barman->nbProduitsCatalogue = nbProduits;
-    return barman;
-}
+/* Creation du barman */
 
-void *threadBarman(void *arg)
+T_Barman* creerBarman(
+    T_Stock* stock,
+    T_Produit** catalogue,
+    int nbProduits)
 {
-    T_Barman* barman = arg;
-    while(barman->actif != -1){
-        if(barman->actif == 1){
-            preparerCommande(barman);
-            pthread_mutex_lock(&(barman->comptoir->mutex));
-            deposerCommandePrete(barman);
-            pthread_mutex_unlock(&(barman->comptoir->mutex));
-        }else{
-            pthread_mutex_lock(&(barman->comptoir->mutex));
-            chercherCommande(barman);
-            pthread_mutex_unlock(&(barman->comptoir->mutex));          
-        }
+    if (stock == NULL ||
+        nbProduits < 0 ||
+        (nbProduits > 0 && catalogue == NULL))
+    {
+        fprintf(stderr, "Parametres invalides dans creerBarman\n");
+        return NULL;
     }
-    finService(barman);
-    arreterBarman(barman);
-    return 0;
+
+    T_Barman* b = calloc(1, sizeof(T_Barman));
+
+    if (b == NULL)
+        return NULL;
+
+    b->stock = stock;
+    b->nbProduitsCatalogue = nbProduits;
+
+    if (nbProduits > 0)
+    {
+        b->catalogue = malloc(
+            nbProduits * sizeof(T_Produit*)
+        );
+
+        if (b->catalogue == NULL)
+        {
+            free(b);
+            return NULL;
+        }
+
+        memcpy(
+            b->catalogue,
+            catalogue,
+            nbProduits * sizeof(T_Produit*)
+        );
+    }
+
+    if (pthread_cond_init(&b->condNouvelleCommande, NULL) != 0)
+    {
+        free(b->catalogue);
+        free(b);
+        return NULL;
+    }
+
+    if (pthread_cond_init(&b->condCommandePrete, NULL) != 0)
+    {
+        pthread_cond_destroy(&b->condNouvelleCommande);
+        free(b->catalogue);
+        free(b);
+        return NULL;
+    }
+
+    b->enAttente = NULL;
+    b->pretes = NULL;
+
+    b->serveurs = NULL;
+    b->nbServeurs = 0;
+
+    b->comptoir = NULL;
+    b->actif = 0;
+
+    return b;
 }
 
-int stockSuffisant(T_Barman *b, T_Produit *p){
-    T_Stock* courantB =(T_Stock*)malloc(sizeof(T_Stock));
-    courantB = b->stock;
-    while(courantB != NULL){
-        for(int i=0;i<p->nbIngredients;i++){
-            if(p->recette[i].Ingredient->id == courantB->ligne->Ingredient->id){
-                if(p->recette[i].quantite > courantB->ligne->quantite){
-                    return 1;
-                };
+
+/* Trouver un produit dans le catalogue */
+
+static T_Produit* trouverProduit(T_Barman* b, int id)
+{
+    if (b == NULL)
+        return NULL;
+
+    for (int i = 0; i < b->nbProduitsCatalogue; i++)
+    {
+        if (b->catalogue[i] != NULL &&
+            b->catalogue[i]->id == id)
+        {
+            return b->catalogue[i];
+        }
+    }
+
+    return NULL;
+}
+
+
+/* Verifier le stock pour un produit */
+
+int stockSuffisant(T_Barman* b, T_Produit* p)
+{
+    if (b == NULL || p == NULL ||
+        p->nbIngredients < 0 ||
+        (p->nbIngredients > 0 && p->recette == NULL))
+        return 0;
+
+    for (int i = 0; i < p->nbIngredients; i++)
+    {
+        T_LigneRecette* ligne = &p->recette[i];
+
+        if (ligne->Ingredient == NULL || ligne->quantite < 0)
+            return 0;
+
+        long long necessaire = 0;
+        long long disponible = 0;
+
+        for (int j = 0; j < p->nbIngredients; j++)
+        {
+            if (p->recette[j].Ingredient == NULL ||
+                p->recette[j].quantite < 0)
+                return 0;
+
+            if (p->recette[j].Ingredient->id ==
+                ligne->Ingredient->id)
+            {
+                necessaire += p->recette[j].quantite;
             }
         }
-    }
-    return 0;
-}
 
-void consommerStock(T_Barman *b, T_Produit *p){
-    T_Stock* courantB =(T_Stock*)malloc(sizeof(T_Stock));
-    courantB = b->stock;
-    while(courantB != NULL){
-        for(int i=0;i<p->nbIngredients;i++){
-            if(p->recette[i].Ingredient->id == courantB->ligne->Ingredient->id){
-                courantB->ligne->quantite -= p->recette[i].quantite;
+        T_Stock* courant = b->stock;
+
+        while (courant != NULL)
+        {
+            if (courant->ligne == NULL ||
+                courant->ligne->Ingredient == NULL ||
+                courant->ligne->quantite < 0)
+                return 0;
+
+            if (courant->ligne->Ingredient->id ==
+                ligne->Ingredient->id)
+            {
+                disponible += courant->ligne->quantite;
             }
+
+            courant = courant->maillonSuivant;
         }
-    }   
+
+        if (disponible < necessaire)
+            return 0;
+    }
+
+    return 1;
 }
 
-void demarrerBarman(T_Barman *b){
-    if (b == NULL)
-    {
-        fprintf(stderr, "Pas de barman\n");
-        return;
-    }
-    int i = recruterServeurs(b,2);
-    pthread_t* barmanThread = malloc(sizeof(pthread_t));
-    pthread_create(barmanThread, NULL, threadBarman, b);
-    b->thread = *barmanThread;
-    b->actif = 1;
-}
 
-void arreterBarman(T_Barman *b){
-    if (b == NULL)
-    {
-        fprintf(stderr, "Pas de barman\n");
-        return;
-    }
-    if(b->actif != 0 ){
-        fprintf(stderr, "Le barman est toujours actif\n");
-        return;
-    }
-    void* res;
-    pthread_join(b->thread, &res);
-    detruireBarman(b);
-    return;
-}
+/* Consommer les ingredients d'un produit */
 
-void detruireBarman(T_Barman *b){
-        if (b == NULL)
-    {
-        fprintf(stderr, "Pas de barman\n");
+void consommerStock(T_Barman* b, T_Produit* p)
+{
+    if (b == NULL || p == NULL)
         return;
-    }
-    free(b->catalogue);
-    free(b);
-}
 
-int recruterServeurs(T_Barman *b, int nbServeurs){
-    if (b == NULL)
-    {
-        fprintf(stderr, "Pas de barman\n");
-        return 1;
-    }else if(nbServeurs < 0){
-        fprintf(stderr, "Parametre nbServeurs invalide\n");
-        return 1;
-    }
-    b->nbServeurs = nbServeurs;
-    b->serveurs = (T_Serveur**)malloc(nbServeurs*sizeof(T_Serveur*));
-    pthread_t threads[nbServeurs];
-    T_Serveur* serveurs[nbServeurs];
-    for(int i=0;i<nbServeurs;i++){
-        pthread_create(&threads[i], NULL, threadServeur, b);
-        serveurs[i] = creer_serveur(threads[i]);
-        serveurs[i]->id = i;
-    }
-    memcpy(b->serveurs,serveurs,nbServeurs*sizeof(T_Serveur*));
-    return 0;
-}
-
-void finService(T_Barman* b){
-    if (b == NULL)
-    {
-        fprintf(stderr, "Pas de barman\n");
+    if (!stockSuffisant(b, p))
         return;
-    }
-    void* res;
-    for(int i =0; i< b->nbServeurs; i++){
-        b->serveurs[i]->etat = FIN_SERVICE;
-        pthread_join(b->serveurs[i]->thread, &res);
-        detruire_serveur(b->serveurs[i]);
+
+    for (int i = 0; i < p->nbIngredients; i++)
+    {
+        int restant = p->recette[i].quantite;
+
+        T_Stock* courant = b->stock;
+
+        while (courant != NULL && restant > 0)
+        {
+            if (courant->ligne != NULL &&
+                courant->ligne->Ingredient != NULL &&
+                courant->ligne->Ingredient->id ==
+                p->recette[i].Ingredient->id)
+            {
+                int disponible = courant->ligne->quantite;
+
+                int quantite = disponible < restant
+                             ? disponible
+                             : restant;
+
+                courant->ligne->quantite -= quantite;
+                restant -= quantite;
+            }
+
+            courant = courant->maillonSuivant;
+        }
     }
 }
 
 
+/* Verifier le stock pour toute une commande */
 
-void chercherCommande(T_Barman *b){
-    if (b==NULL || b->comptoir == NULL)
-    {
-        fprintf(stderr,"barman ou comptoir n'est plus, ou n'a jamais été. Signé recuperer commande prête");
-        return;
-    }
-    if(b->comptoir->commandesDeposees.tete != NULL){
-        T_Commande* commande = defiler(&(b->comptoir->commandesDeposees));
-        b->enAttente = commande;
-    }
-}
+static int stockSuffisantCommande(
+    T_Barman* b,
+    T_Commande* commande)
+{
+    if (b == NULL || commande == NULL ||
+        commande->nbProduits <= 0 ||
+        commande->idProduits == NULL)
+        return 0;
 
-void preparerCommande(T_Barman *b){
-    if (b==NULL)
+    for (int i = 0; i < commande->nbProduits; i++)
     {
-        fprintf(stderr,"barman n'est plus, ou n'a jamais été. Signé recuperer commande prête");
-        return;
-    }
-    
-    T_Commande* commande = b->enAttente;
-    T_Stock* stockBase = (T_Stock*)malloc(sizeof(T_Stock));
-    if (stockBase==NULL)
-    {
-        fprintf(stderr,"le stock n'est plus ou n'a jamais été. Signé preparerCommande ");
-        return;
-    }
-    
-    memcpy(stockBase,b->stock,sizeof(T_Stock));
-    for(int j = 0; j<commande->nbProduits;j++){
-        for(int k =0; k<b->nbProduitsCatalogue;k++){
-            if(commande->idProduits[j] == b->catalogue[k]->id){
-                if(stockSuffisant(b,b->catalogue[k]) == 0){
-                    consommerStock(b,b->catalogue[k]);
-                }else{
-                    memcpy(b->stock,stockBase,sizeof(T_Stock));
-                    fprintf(stderr, "L'un des produits n'est plus en stock\n");
-                    return;
+        T_Produit* produit = trouverProduit(
+            b, commande->idProduits[i]
+        );
+
+        if (produit == NULL ||
+            produit->nbIngredients < 0 ||
+            (produit->nbIngredients > 0 &&
+             produit->recette == NULL))
+            return 0;
+
+        for (int j = 0; j < produit->nbIngredients; j++)
+        {
+            T_LigneRecette* ligne = &produit->recette[j];
+
+            if (ligne->Ingredient == NULL ||
+                ligne->quantite < 0)
+                return 0;
+
+            int idIngredient = ligne->Ingredient->id;
+
+            long long necessaire = 0;
+            long long disponible = 0;
+
+            for (int k = 0; k < commande->nbProduits; k++)
+            {
+                T_Produit* autre = trouverProduit(
+                    b, commande->idProduits[k]
+                );
+
+                if (autre == NULL ||
+                    autre->nbIngredients < 0 ||
+                    (autre->nbIngredients > 0 &&
+                     autre->recette == NULL))
+                    return 0;
+
+                for (int m = 0; m < autre->nbIngredients; m++)
+                {
+                    T_LigneRecette* ingredient =
+                        &autre->recette[m];
+
+                    if (ingredient->Ingredient == NULL ||
+                        ingredient->quantite < 0)
+                        return 0;
+
+                    if (ingredient->Ingredient->id ==
+                        idIngredient)
+                    {
+                        necessaire += ingredient->quantite;
+                    }
                 }
             }
+
+            T_Stock* courant = b->stock;
+
+            while (courant != NULL)
+            {
+                if (courant->ligne == NULL ||
+                    courant->ligne->Ingredient == NULL ||
+                    courant->ligne->quantite < 0)
+                    return 0;
+
+                if (courant->ligne->Ingredient->id ==
+                    idIngredient)
+                {
+                    disponible += courant->ligne->quantite;
+                }
+
+                courant = courant->maillonSuivant;
+            }
+
+            if (disponible < necessaire)
+                return 0;
         }
     }
-    commande->etat = COMMANDE_EN_PREPARATION;
-    int tempsTotal =0;
-    for(int i = 0; i<b->nbProduitsCatalogue;i++){
-        tempsTotal += b->catalogue[i]->tempsDePrep;
-    }
-    sleep(tempsTotal);
-    commande->etat = COMMANDE_PRETE;
-    b->pretes = commande;
-    b->enAttente = NULL;
-    if(&(b->enAttente) == NULL){
-        b->actif = 0;
+
+    return 1;
+}
+
+
+/* Recuperer une commande deposee */
+
+void chercherCommande(T_Barman* b)
+{
+    if (b == NULL || b->comptoir == NULL)
+        return;
+
+    /* Mutex du comptoir deja verrouille */
+
+    b->enAttente = defiler(
+        &b->comptoir->commandesDeposees
+    );
+
+    if (b->enAttente != NULL)
+    {
+        printf("Barman : commande %d recue\n",
+               b->enAttente->id);
     }
 }
 
-void deposerCommandePrete(T_Barman *b){
-    if (b==NULL || b->comptoir == NULL)
+
+/* Preparer une commande */
+
+void preparerCommande(T_Barman* b)
+{
+    if (b == NULL || b->enAttente == NULL)
+        return;
+
+    T_Commande* commande = b->enAttente;
+
+    if (!stockSuffisantCommande(b, commande))
     {
-        fprintf(stderr,"barman ou comptoir n'est plus, ou n'a jamais été. Signé recuperer commande prête");
+        fprintf(stderr,
+                "Barman : stock insuffisant commande %d\n",
+                commande->id);
+
+        /*
+         * Refus a transmettre au serveur lors
+         * de l'integration du protocole.
+         */
+
+        detruireCommande(commande);
+        b->enAttente = NULL;
         return;
     }
-    if(b->comptoir->commandesDeposees.tete != NULL){
-        T_Commande* commande = b->pretes;
-        enfiler(&(b->comptoir->commandesPretes[commande->idServeur]),commande);
-        b->pretes = NULL;
+
+    int tempsTotal = 0;
+
+    commande->etat = COMMANDE_EN_PREPARATION;
+
+    printf("Barman : preparation commande %d\n",
+           commande->id);
+
+    for (int i = 0; i < commande->nbProduits; i++)
+    {
+        T_Produit* produit = trouverProduit(
+            b, commande->idProduits[i]
+        );
+
+        consommerStock(b, produit);
+
+        tempsTotal += produit->tempsDePrep;
+    }
+
+    if (tempsTotal > 0)
+        sleep((unsigned int)tempsTotal);
+
+    commande->etat = COMMANDE_PRETE;
+
+    b->pretes = commande;
+    b->enAttente = NULL;
+
+    printf("Barman : commande %d terminee\n",
+           commande->id);
+}
+
+
+/* Deposer la commande prete pour le bon serveur */
+
+void deposerCommandePrete(T_Barman* b)
+{
+    if (b == NULL ||
+        b->comptoir == NULL ||
+        b->pretes == NULL)
+        return;
+
+    T_Commande* commande = b->pretes;
+
+    int idServeur = commande->idServeur;
+
+    if (idServeur < 0 ||
+        idServeur >= b->nbServeurs ||
+        idServeur >= NB_SERVEURS ||
+        b->serveurs == NULL ||
+        b->serveurs[idServeur] == NULL)
+    {
+        fprintf(stderr,
+                "Barman : serveur invalide commande %d\n",
+                commande->id);
+        return;
+    }
+
+    T_Serveur* serveur = b->serveurs[idServeur];
+
+    /* Mutex du comptoir deja verrouille */
+
+    enfiler(
+        &b->comptoir->commandesPretes[idServeur],
+        commande
+    );
+
+    pthread_cond_broadcast(
+    &b->comptoir->condCommandePrete
+    );
+    
+    b->pretes = NULL;
+
+    printf("Barman : commande %d prete pour serveur %d\n",
+           commande->id, idServeur);
+
+    pthread_mutex_lock(&serveur->mutex);
+
+    pthread_cond_signal(&serveur->cond);
+
+    pthread_mutex_unlock(&serveur->mutex);
+}
+
+
+/* Thread principal du barman */
+
+void* threadBarman(void* arg)
+{
+    T_Barman* b = (T_Barman*)arg;
+
+    if (b == NULL || b->comptoir == NULL)
+        return NULL;
+
+    T_Comptoir* c = b->comptoir;
+
+    pthread_mutex_lock(&c->mutex);
+
+    while (b->actif)
+    {
+        while (b->actif &&
+               c->commandesDeposees.tete == NULL)
+        {
+            pthread_cond_wait(
+                &c->condNouvelleCommande,
+                &c->mutex
+            );
+        }
+
+        if (!b->actif)
+            break;
+
+        chercherCommande(b);
+
+        pthread_mutex_unlock(&c->mutex);
+
+        if (b->enAttente != NULL)
+        {
+            preparerCommande(b);
+        }
+
+        pthread_mutex_lock(&c->mutex);
+
+        if (b->pretes != NULL)
+        {
+            deposerCommandePrete(b);
+        }
+    }
+
+    pthread_mutex_unlock(&c->mutex);
+
+    printf("Barman : fin du service\n");
+
+    return NULL;
+}
+
+
+/* Demarrer le barman */
+
+void demarrerBarman(T_Barman* b)
+{
+    if (b == NULL || b->comptoir == NULL)
+    {
+        fprintf(stderr, "Impossible de demarrer le barman\n");
+        return;
+    }
+
+    pthread_mutex_lock(&b->comptoir->mutex);
+
+    if (b->actif)
+    {
+        pthread_mutex_unlock(&b->comptoir->mutex);
+        return;
+    }
+
+    b->actif = 1;
+
+    pthread_mutex_unlock(&b->comptoir->mutex);
+
+    if (pthread_create(
+            &b->thread,
+            NULL,
+            threadBarman,
+            b) != 0)
+    {
+        fprintf(stderr, "Erreur creation thread barman\n");
+
+        pthread_mutex_lock(&b->comptoir->mutex);
+        b->actif = 0;
+        pthread_mutex_unlock(&b->comptoir->mutex);
     }
 }
 
-int main(){
-    T_Produit* produit = creerProduit(0,"test", 2,CreerLigne(creerIngredient(0,"test"),1),3);
-    T_Produit** produits = &produit;
-    T_Barman* barman = creerBarman(creerStock(CreerLigne(creerIngredient(0,"test"),1)),produits, 5);
-    printf("%d",barman->nbProduitsCatalogue);
-    demarrerBarman(barman);
-    detruireBarman(barman);
+
+/* Arreter le barman */
+
+void arreterBarman(T_Barman* b)
+{
+    if (b == NULL || b->comptoir == NULL)
+        return;
+
+    pthread_mutex_lock(&b->comptoir->mutex);
+
+    if (!b->actif)
+    {
+        pthread_mutex_unlock(&b->comptoir->mutex);
+        return;
+    }
+
+    b->actif = 0;
+
+    pthread_cond_broadcast(
+        &b->comptoir->condNouvelleCommande
+    );
+
+    pthread_mutex_unlock(&b->comptoir->mutex);
+
+    pthread_join(b->thread, NULL);
+}
+
+
+/* Reserver le tableau des serveurs */
+
+int recruterServeurs(T_Barman* b, int nbServeurs)
+{
+    if (b == NULL || nbServeurs <= 0 ||
+        nbServeurs > NB_SERVEURS)
+        return -1;
+
+    T_Serveur** serveurs = calloc(
+        nbServeurs,
+        sizeof(T_Serveur*)
+    );
+
+    if (serveurs == NULL)
+        return -1;
+
+    free(b->serveurs);
+
+    b->serveurs = serveurs;
+    b->nbServeurs = nbServeurs;
+
     return 0;
 }
 
 
+/* Fin du service */
+
+void finService(T_Barman* b)
+{
+    if (b == NULL)
+        return;
+
+    arreterBarman(b);
+}
+
+
+/* Destruction du barman */
+
+void detruireBarman(T_Barman* b)
+{
+    if (b == NULL)
+        return;
+
+    if (b->actif)
+    {
+        fprintf(stderr,
+                "Arreter le barman avant destruction\n");
+        return;
+    }
+
+    pthread_cond_destroy(&b->condNouvelleCommande);
+    pthread_cond_destroy(&b->condCommandePrete);
+
+    free(b->catalogue);
+    free(b->serveurs);
+
+   
+
+    free(b);
+}
