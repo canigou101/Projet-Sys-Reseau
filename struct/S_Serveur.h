@@ -3,7 +3,7 @@
 
 #include <pthread.h>
 #include <stdio.h>
-#include <stdlib.h>
+#include <stdlib.h>git 
 
 #include "S_Comptoir.h"
 #include "S_Connexion.h"
